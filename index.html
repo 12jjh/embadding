@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vector Mind — Semantic Similarity Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #06060a;
+  --surface-1: #0d0d14;
+  --surface-2: #13131e;
+  --surface-3: #1a1a28;
+  --border: rgba(255,255,255,0.06);
+  --border-hover: rgba(255,255,255,0.12);
+  --text: #f0eefc;
+  --text-2: #8b89a0;
+  --text-3: #4a4860;
+  --accent: #6c5ce7;
+  --accent-2: #a29bfe;
+  --accent-glow: rgba(108,92,231,0.2);
+  --green: #00b894;
+  --warm: #fdcb6e;
+  --red: #e17055;
+  --blue: #74b9ff;
+  --pink: #fd79a8;
+  --r: 12px;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── BACKGROUND ── */
+.bg-grid {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(108,92,231,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(108,92,231,0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-blob {
+  position: fixed; pointer-events: none; z-index: 0;
+  border-radius: 50%; filter: blur(120px);
+}
+.bg-blob-1 { width:600px; height:600px; top:-200px; right:-100px; background:rgba(108,92,231,0.08); }
+.bg-blob-2 { width:500px; height:500px; bottom:-100px; left:-100px; background:rgba(0,184,148,0.05); }
+
+/* ── LAYOUT ── */
+.layout {
+  position: relative; z-index: 1;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto;
+  gap: 1.5rem;
+}
+
+/* ── HEADER ── */
+.header {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.logo-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.logo-title span { color: var(--accent-2); }
+
+.logo-sub {
+  font-size: 0.72rem;
+  color: var(--text-3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.model-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-2);
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+  transition: background 0.4s;
+  flex-shrink: 0;
+}
+.status-dot.loading { background: var(--warm); animation: pulse 1s ease-in-out infinite; }
+.status-dot.ready { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── TABS ── */
+.tabs-bar {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 0.25rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 0.35rem;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.01em;
+}
+
+.tab-btn.active {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+/* ── PANELS ── */
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1.5rem;
+  transition: border-color 0.2s;
+}
+
+.panel:hover { border-color: var(--border-hover); }
+
+.panel-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-label::before {
+  content: '';
+  display: block;
+  width: 16px; height: 1px;
+  background: var(--accent);
+}
+
+/* ── INPUT ── */
+.input-wrap {
+  position: relative;
+  margin-bottom: 0.85rem;
+}
+
+.input-tag {
+  position: absolute;
+  left: 0.85rem; top: 50%;
+  transform: translateY(-50%);
+  font-family: 'Syne', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent-2);
+  pointer-events: none;
+  z-index: 1;
+  min-width: 1.2rem;
+  text-align: center;
+}
+
+input[type="text"], textarea {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.8rem 0.9rem 0.8rem 2.2rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  resize: none;
+}
+
+input[type="text"]:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+input[type="text"]::placeholder, textarea::placeholder {
+  color: var(--text-3);
+}
+
+/* ── BUTTON ── */
+.btn-primary {
+  width: 100%;
+  padding: 0.85rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #7c6aef;
+  box-shadow: 0 0 24px var(--accent-glow);
+}
+.btn-primary:active:not(:disabled) { transform: scale(0.985); }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.btn-ghost {
+  padding: 0.5rem 0.9rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-ghost:hover { border-color: var(--border-hover); color: var(--text); }
+
+/* ── SCORE DISPLAY ── */
+.score-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.score-main {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.score-ring-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#scoreRing {
+  transform: rotate(-90deg);
+}
+
+.score-ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.score-big {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.score-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+
+.score-meta { flex: 1; }
+
+.score-label-text {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.score-desc {
+  font-size: 0.78rem;
+  color: var(--text-2);
+  line-height: 1.5;
+  margin-bottom: 0.6rem;
+}
+
+.score-timing {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--text-3);
+}
+
+.score-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.score-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--text-3);
+}
+
+.score-bar-track {
+  height: 6px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  width: 0;
+  transition: width 0.9s cubic-bezier(0.16,1,0.3,1), background 0.4s;
+}
+
+/* ── VECTOR VIZ ── */
+.viz-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1.5rem;
+  grid-column: 1/-1;
+}
+
+#vectorCanvas {
+  width: 100%;
+  height: 180px;
+  display: block;
+  border-radius: 8px;
+  background: var(--surface-2);
+  margin-top: 0.75rem;
+}
+
+/* ── MULTI SENTENCE ── */
+.matrix-wrap {
+  grid-column: 1/-1;
+}
+
+.sentences-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.sentence-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sentence-row input {
+  flex: 1;
+}
+
+.remove-btn {
+  width: 30px; height: 30px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.remove-btn:hover { border-color: var(--red); color: var(--red); }
+
+.add-btn {
+  width: 100%;
+  padding: 0.6rem;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-3);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 1rem;
+}
+.add-btn:hover { border-color: var(--accent); color: var(--accent-2); }
+
+#matrixCanvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background: var(--surface-2);
+  margin-top: 0.75rem;
+}
+
+/* ── HISTORY ── */
+.history-card {
+  grid-column: 1/-1;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 1.5rem;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.history-item:hover { border-color: var(--border-hover); background: var(--surface-3); }
+
+.history-score {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  min-width: 60px;
+  text-align: center;
+}
+
+.history-texts {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-texts-row {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ── EXAMPLES ── */
+.examples-row {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  padding: 0.35rem 0.75rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent-2); background: var(--accent-glow); }
+
+/* ── LOADING ── */
+.loading-screen {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  transition: opacity 0.7s ease;
+}
+.loading-screen.out { opacity: 0; pointer-events: none; }
+
+.loading-logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 2.5rem;
+  letter-spacing: -0.03em;
+  color: var(--text-3);
+}
+.loading-logo span { color: var(--accent-2); }
+
+.loading-bar-track {
+  width: 280px; height: 2px;
+  background: var(--surface-3);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.loading-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 1px;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+
+.loading-msg {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-3);
+  text-align: center;
+  line-height: 1.8;
+}
+
+/* ── TABS CONTENT ── */
+.tab-content { display: none; grid-column: 1/-1; }
+.tab-content.active { display: contents; }
+
+/* pairwise content */
+.pairwise-left, .pairwise-right {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 2px; }
+
+/* result fade */
+.result-section {
+  grid-column: 1/-1;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: all 0.5s;
+  pointer-events: none;
+}
+.result-section.visible { opacity: 1; transform: translateY(0); pointer-events: all; }
+
+/* tooltip */
+.tooltip {
+  position: fixed;
+  background: var(--surface-3);
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  padding: 0.4rem 0.65rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 100;
+  white-space: nowrap;
+  display: none;
+}
+
+/* top-n highlight */
+.ranking-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.rank-item {
+  display: flex; align-items: center; gap: 0.85rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+  font-size: 0.78rem;
+}
+.rank-item.rank-1 { border-color: var(--green); }
+.rank-item.rank-2 { border-color: var(--warm); }
+.rank-item.rank-3 { border-color: var(--blue); }
+.rank-num { font-family: 'Syne', sans-serif; font-weight: 700; color: var(--text-3); font-size: 0.7rem; min-width: 16px; }
+.rank-score { font-family: 'JetBrains Mono', monospace; font-weight: 500; min-width: 56px; }
+.rank-texts { flex: 1; min-width: 0; }
+.rank-text { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 700px) {
+  .layout { grid-template-columns: 1fr; }
+  .pairwise-left, .pairwise-right { grid-column: 1; }
+  h1.logo-title { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-blob bg-blob-1"></div>
+<div class="bg-blob bg-blob-2"></div>
+<div class="tooltip" id="tooltip"></div>
+
+<!-- LOADING -->
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-logo">Vector<span>Mind</span></div>
+  <div>
+    <div class="loading-bar-track"><div class="loading-bar-fill" id="loadBar"></div></div>
+  </div>
+  <div class="loading-msg" id="loadMsg">ONNX 런타임 초기화 중...</div>
+</div>
+
+<div class="layout">
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-title">Vector<span>Mind</span></div>
+      <div class="logo-sub">Semantic Similarity Lab · all-MiniLM-L6-v2</div>
+    </div>
+    <div class="model-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">loading model...</span>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" data-tab="pairwise">⇄ 두 문장 비교</button>
+    <button class="tab-btn" data-tab="multi">⊞ 행렬 분석</button>
+    <button class="tab-btn" data-tab="history">◷ 비교 기록</button>
+  </div>
+
+  <!-- TAB: PAIRWISE -->
+  <div class="tab-content active" id="tab-pairwise">
+    <div class="pairwise-left panel">
+      <div class="panel-label">입력</div>
+      <div class="input-wrap">
+        <span class="input-tag">A</span>
+        <input type="text" id="inputA" placeholder="첫 번째 문장..." disabled />
+      </div>
+      <div class="input-wrap">
+        <span class="input-tag">B</span>
+        <input type="text" id="inputB" placeholder="두 번째 문장..." disabled />
+      </div>
+      <button class="btn-primary" id="compareBtn" disabled>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2 7h10M7 2l5 5-5 5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        유사도 계산
+      </button>
+
+      <div style="margin-top:0.5rem">
+        <div class="panel-label" style="margin-bottom:0.6rem">예시</div>
+        <div class="example-chips" id="exampleChips" style="display:flex;flex-wrap:wrap;gap:0.4rem;"></div>
+      </div>
+    </div>
+
+    <div class="pairwise-right" id="rightPane">
+      <div class="score-card" id="scoreCard" style="opacity:0;transition:opacity 0.5s">
+        <div class="panel-label">유사도 결과</div>
+        <div class="score-main">
+          <div class="score-ring-wrap">
+            <svg id="scoreRing" width="90" height="90" viewBox="0 0 90 90">
+              <circle cx="45" cy="45" r="38" fill="none" stroke="var(--surface-3)" stroke-width="6"/>
+              <circle id="ringArc" cx="45" cy="45" r="38" fill="none" stroke="var(--accent)" stroke-width="6"
+                stroke-linecap="round"
+                stroke-dasharray="238.76"
+                stroke-dashoffset="238.76"
+                style="transition:stroke-dashoffset 0.9s cubic-bezier(0.16,1,0.3,1),stroke 0.4s"/>
+            </svg>
+            <div class="score-ring-text">
+              <div class="score-big" id="scoreBig">—</div>
+              <div class="score-pct">COSINE</div>
+            </div>
+          </div>
+          <div class="score-meta">
+            <div class="score-label-text" id="scoreLabel">—</div>
+            <div class="score-desc" id="scoreDesc">두 문장을 입력하고 계산해보세요.</div>
+            <div class="score-timing" id="scoreTiming"></div>
+          </div>
+        </div>
+        <div class="score-bar-row">
+          <div class="score-bar-labels">
+            <span>무관 (0.0)</span><span>약한 관련 (0.3)</span><span>유사 (0.6)</span><span>동일 (1.0)</span>
+          </div>
+          <div class="score-bar-track">
+            <div class="score-bar-fill" id="scoreBarFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VECTOR HEATMAP -->
+      <div class="panel" id="vecPanel" style="opacity:0;transition:opacity 0.5s">
+        <div class="panel-label">임베딩 벡터 시각화 (384차원)</div>
+        <canvas id="vectorCanvas" height="160"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: MULTI -->
+  <div class="tab-content" id="tab-multi">
+    <div class="panel matrix-wrap" style="grid-column:1/-1">
+      <div class="panel-label" style="justify-content:space-between">
+        <span>다중 문장 유사도 행렬</span>
+        <button class="btn-ghost" id="calcMatrixBtn" disabled>계산</button>
+      </div>
+      <div class="sentences-list" id="sentencesList"></div>
+      <button class="add-btn" id="addSentenceBtn">+ 문장 추가</button>
+
+      <canvas id="matrixCanvas"></canvas>
+
+      <div id="rankingSection" style="display:none; margin-top:1.25rem">
+        <div class="panel-label">TOP-3 유사 쌍</div>
+        <div class="ranking-list" id="rankingList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: HISTORY -->
+  <div class="tab-content" id="tab-history">
+    <div class="history-card" style="grid-column:1/-1">
+      <div class="panel-label" style="justify-content:space-between">
+        <span>비교 기록</span>
+        <button class="btn-ghost" id="clearHistoryBtn">초기화</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">아직 비교 기록이 없습니다.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+
+// ─── STATE ────────────────────────────────────────────────────────────────
+let embedder = null;
+let history = [];
+let lastEmbA = null, lastEmbB = null;
+
+// ─── ELEMENTS ─────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const inputA = $('inputA'), inputB = $('inputB'), compareBtn = $('compareBtn');
+const scoreCard = $('scoreCard'), vecPanel = $('vecPanel');
+const scoreBig = $('scoreBig'), scoreLabel = $('scoreLabel');
+const scoreDesc = $('scoreDesc'), scoreTiming = $('scoreTiming');
+const scoreBarFill = $('scoreBarFill'), ringArc = $('ringArc');
+const vectorCanvas = $('vectorCanvas');
+const statusDot = $('statusDot'), statusText = $('statusText');
+const loadingScreen = $('loadingScreen'), loadBar = $('loadBar'), loadMsg = $('loadMsg');
+const historyList = $('historyList');
+const tooltip = $('tooltip');
+
+// ─── EXAMPLES ─────────────────────────────────────────────────────────────
+const examples = [
+  ['고양이가 잠을 잔다', '강아지가 낮잠을 잔다'],
+  ['I love coffee', 'I enjoy drinking coffee'],
+  ['machine learning', 'deep neural network'],
+  ['오늘 날씨가 좋다', 'The weather is nice today'],
+  ['자율주행 로봇', '냉장고 수리 방법'],
+  ['king', 'queen'],
+  ['happy', 'sad'],
+  ['LLM fine-tuning', 'RLHF training'],
+];
+
+examples.forEach(([a, b]) => {
+  const chip = document.createElement('button');
+  chip.className = 'chip';
+  chip.textContent = `${a} ↔ ${b}`;
+  chip.addEventListener('click', () => {
+    inputA.value = a; inputB.value = b;
+    if (!compareBtn.disabled) runPairwise();
+  });
+  $('exampleChips').appendChild(chip);
+});
+
+// ─── TABS ──────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ─── LOAD MODEL ────────────────────────────────────────────────────────────
+async function loadModel() {
+  statusDot.classList.add('loading');
+  loadBar.style.width = '5%';
+
+  embedder = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
+    progress_callback: p => {
+      if (p.status === 'progress' && p.progress) {
+        loadBar.style.width = Math.round(p.progress) + '%';
+        loadMsg.textContent = `${p.file || ''} — ${Math.round(p.progress)}%`;
+      } else if (p.status === 'loading') {
+        loadBar.style.width = '90%';
+        loadMsg.textContent = 'ONNX 세션 빌드 중...';
+      }
+    }
+  });
+
+  loadBar.style.width = '100%';
+  await new Promise(r => setTimeout(r, 500));
+  loadingScreen.classList.add('out');
+
+  statusDot.classList.remove('loading');
+  statusDot.classList.add('ready');
+  statusText.textContent = 'all-MiniLM-L6-v2 · 384-dim';
+
+  inputA.disabled = false; inputB.disabled = false;
+  compareBtn.disabled = false;
+  $('calcMatrixBtn').disabled = false;
+  initMultiSentences();
+}
+
+// ─── MATH ──────────────────────────────────────────────────────────────────
+function cosine(a, b) {
+  let dot=0, na=0, nb=0;
+  for (let i=0;i<a.length;i++) { dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+async function embed(text) {
+  const out = await embedder(text, { pooling: 'mean', normalize: true });
+  return Array.from(out.data);
+}
+
+// ─── COLOR UTILS ───────────────────────────────────────────────────────────
+function scoreColor(s) {
+  if (s >= 0.7) return '#00b894';
+  if (s >= 0.4) return '#fdcb6e';
+  if (s >= 0.1) return '#74b9ff';
+  return '#e17055';
+}
+
+function interpretation(s) {
+  if (s >= 0.85) return ['거의 동일', '두 문장은 사실상 같은 의미입니다.'];
+  if (s >= 0.7) return ['매우 유사', '두 문장은 의미적으로 매우 가깝습니다.'];
+  if (s >= 0.5) return ['관련 있음', '주제나 의미가 어느 정도 겹칩니다.'];
+  if (s >= 0.3) return ['약한 관련', '미약하게 연관된 개념이 있습니다.'];
+  if (s >= 0.1) return ['거의 무관', '거의 연관성이 없습니다.'];
+  return ['무관', '두 문장은 의미적으로 완전히 다릅니다.'];
+}
+
+// ─── PAIRWISE ─────────────────────────────────────────────────────────────
+async function runPairwise() {
+  const tA = inputA.value.trim(), tB = inputB.value.trim();
+  if (!tA || !tB || !embedder) return;
+
+  compareBtn.disabled = true;
+  compareBtn.innerHTML = '<div style="width:14px;height:14px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite"></div> 계산 중...';
+
+  const t0 = performance.now();
+  const [eA, eB] = await Promise.all([embed(tA), embed(tB)]);
+  const elapsed = performance.now() - t0;
+
+  lastEmbA = eA; lastEmbB = eB;
+  const sim = cosine(eA, eB);
+  const pct = Math.max(0, Math.min(1, sim));
+  const col = scoreColor(sim);
+  const [label, desc] = interpretation(sim);
+  const circumference = 238.76;
+
+  // ring
+  ringArc.style.strokeDashoffset = circumference * (1 - pct);
+  ringArc.style.stroke = col;
+
+  scoreBig.textContent = sim.toFixed(3);
+  scoreBig.style.color = col;
+  scoreLabel.textContent = label;
+  scoreLabel.style.color = col;
+  scoreDesc.textContent = desc;
+  scoreTiming.textContent = `⚡ ${elapsed.toFixed(0)}ms · 384차원 × 2벡터`;
+
+  scoreBarFill.style.width = (pct * 100) + '%';
+  scoreBarFill.style.background = col;
+
+  scoreCard.style.opacity = '1';
+  vecPanel.style.opacity = '1';
+
+  drawVectorHeatmap(eA, eB);
+
+  // Add to history
+  addHistory(tA, tB, sim);
+
+  compareBtn.disabled = false;
+  compareBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M7 2l5 5-5 5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> 유사도 계산`;
+}
+
+compareBtn.addEventListener('click', runPairwise);
+[inputA, inputB].forEach(el => el.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !compareBtn.disabled) runPairwise();
+}));
+
+// ─── VECTOR HEATMAP ────────────────────────────────────────────────────────
+function drawVectorHeatmap(eA, eB) {
+  const canvas = vectorCanvas;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth, H = 160;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const dims = 384;
+  const cellW = W / dims;
+  const rowH = (H - 24) / 2;
+  const gap = 12;
+
+  // Normalize for display
+  const minA = Math.min(...eA), maxA = Math.max(...eA);
+  const minB = Math.min(...eB), maxB = Math.max(...eB);
+
+  function valColor(v, min, max, isA) {
+    const t = (v - min) / (max - min + 1e-9);
+    // A: purple to pink, B: teal to blue
+    if (isA) {
+      const r = Math.round(60 + t * 160);
+      const g = Math.round(20 + t * 60);
+      const b = Math.round(180 + t * 60);
+      return `rgb(${r},${g},${b})`;
+    } else {
+      const r = Math.round(20 + t * 80);
+      const g = Math.round(100 + t * 130);
+      const b = Math.round(130 + t * 120);
+      return `rgb(${r},${g},${b})`;
+    }
+  }
+
+  // Row A
+  for (let i=0; i<dims; i++) {
+    ctx.fillStyle = valColor(eA[i], minA, maxA, true);
+    ctx.fillRect(i * cellW, 0, Math.max(cellW, 1), rowH - 1);
+  }
+
+  // Row B
+  for (let i=0; i<dims; i++) {
+    ctx.fillStyle = valColor(eB[i], minB, maxB, false);
+    ctx.fillRect(i * cellW, rowH + gap, Math.max(cellW, 1), rowH - 1);
+  }
+
+  // Labels
+  ctx.font = `500 9px "JetBrains Mono", monospace`;
+  ctx.fillStyle = 'rgba(240,238,252,0.5)';
+  ctx.fillText('A', 4, rowH - 4);
+  ctx.fillText('B', 4, H - 4);
+
+  // Dimension markers
+  ctx.fillStyle = 'rgba(240,238,252,0.2)';
+  [96, 192, 288].forEach(d => {
+    ctx.fillText(d, d * cellW + 2, 9);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(d * cellW, 0, 1, H);
+    ctx.fillStyle = 'rgba(240,238,252,0.2)';
+  });
+
+  // Hover tooltip
+  canvas.onmousemove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const dim = Math.floor(x / cellW);
+    if (dim < 0 || dim >= dims) { tooltip.style.display = 'none'; return; }
+    const inA = y < rowH;
+    const val = inA ? eA[dim] : eB[dim];
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX + 12) + 'px';
+    tooltip.style.top = (e.clientY - 24) + 'px';
+    tooltip.textContent = `dim ${dim} · ${inA?'A':'B'}: ${val.toFixed(4)}`;
+  };
+  canvas.onmouseleave = () => { tooltip.style.display = 'none'; };
+}
+
+// ─── HISTORY ───────────────────────────────────────────────────────────────
+function addHistory(tA, tB, sim) {
+  history.unshift({ tA, tB, sim, time: new Date() });
+  if (history.length > 50) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  if (history.length === 0) {
+    historyList.innerHTML = '<div class="empty-state">아직 비교 기록이 없습니다.</div>';
+    return;
+  }
+
+  historyList.innerHTML = history.map((h, i) => {
+    const col = scoreColor(h.sim);
+    const [label] = interpretation(h.sim);
+    const timeStr = h.time.toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+    return `
+      <div class="history-item" data-idx="${i}">
+        <div class="history-score" style="color:${col}">${h.sim.toFixed(3)}</div>
+        <div class="history-texts">
+          <div class="history-texts-row">${escHtml(h.tA)}</div>
+          <div class="history-texts-row" style="color:var(--text-3)">${escHtml(h.tB)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.25rem">
+          <div style="font-size:0.65rem;color:${col};font-family:'Space Grotesk',sans-serif;font-weight:500">${label}</div>
+          <div class="history-time">${timeStr}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  historyList.querySelectorAll('.history-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const h = history[+el.dataset.idx];
+      inputA.value = h.tA; inputB.value = h.tB;
+      document.querySelectorAll('.tab-btn')[0].click();
+      runPairwise();
+    });
+  });
+}
+
+$('clearHistoryBtn').addEventListener('click', () => {
+  history = [];
+  renderHistory();
+});
+
+function escHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── MULTI-SENTENCE MATRIX ──────────────────────────────────────────────────
+let sentences = [];
+
+function initMultiSentences() {
+  sentences = [
+    '고양이가 창문 옆에서 잠을 잔다',
+    '강아지가 소파에서 낮잠을 잔다',
+    '자동차가 고속도로를 달린다',
+    'The cat is sleeping by the window',
+  ];
+  renderSentencesList();
+}
+
+function renderSentencesList() {
+  const list = $('sentencesList');
+  list.innerHTML = '';
+  sentences.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'sentence-row';
+    row.innerHTML = `
+      <div class="input-wrap" style="flex:1;margin:0">
+        <span class="input-tag">${i+1}</span>
+        <input type="text" value="${escHtml(s)}" placeholder="문장 ${i+1}" style="width:100%" />
+      </div>
+      <button class="remove-btn" data-i="${i}">×</button>`;
+    row.querySelector('input').addEventListener('change', e => sentences[i] = e.target.value);
+    row.querySelector('input').addEventListener('input', e => sentences[i] = e.target.value);
+    row.querySelector('.remove-btn').addEventListener('click', () => {
+      sentences.splice(i, 1);
+      renderSentencesList();
+    });
+    list.appendChild(row);
+  });
+}
+
+$('addSentenceBtn').addEventListener('click', () => {
+  if (sentences.length >= 8) return;
+  sentences.push('');
+  renderSentencesList();
+  const inputs = $('sentencesList').querySelectorAll('input');
+  inputs[inputs.length-1].focus();
+});
+
+$('calcMatrixBtn').addEventListener('click', runMatrix);
+
+async function runMatrix() {
+  const filtered = sentences.filter(s => s.trim());
+  if (filtered.length < 2) return;
+
+  const btn = $('calcMatrixBtn');
+  btn.disabled = true; btn.textContent = '계산 중...';
+
+  const embs = await Promise.all(filtered.map(s => embed(s)));
+
+  const n = filtered.length;
+  const matrix = Array.from({length:n}, (_,i) =>
+    Array.from({length:n}, (_,j) => i===j ? 1 : cosine(embs[i], embs[j]))
+  );
+
+  drawMatrix(matrix, filtered);
+  showRankings(matrix, filtered);
+
+  btn.disabled = false; btn.textContent = '계산';
+}
+
+function drawMatrix(matrix, labels) {
+  const n = matrix.length;
+  const canvas = $('matrixCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const labelW = 130;
+  const cellSize = Math.min(80, Math.floor((600 - labelW) / n));
+  const W = labelW + cellSize * n;
+  const H = labelW + cellSize * n;
+
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,W,H);
+
+  ctx.font = `400 11px "JetBrains Mono", monospace`;
+  ctx.fillStyle = 'rgba(240,238,252,0.4)';
+
+  // Column headers
+  labels.forEach((l, j) => {
+    ctx.save();
+    ctx.translate(labelW + j * cellSize + cellSize/2, labelW - 8);
+    ctx.rotate(-Math.PI/4);
+    ctx.textAlign = 'left';
+    const short = l.length > 12 ? l.slice(0,12)+'…' : l;
+    ctx.fillText(short, 0, 0);
+    ctx.restore();
+  });
+
+  // Row labels
+  labels.forEach((l, i) => {
+    ctx.textAlign = 'right';
+    const short = l.length > 14 ? l.slice(0,14)+'…' : l;
+    ctx.fillStyle = 'rgba(240,238,252,0.4)';
+    ctx.fillText(short, labelW - 8, labelW + i * cellSize + cellSize/2 + 4);
+  });
+
+  // Cells
+  matrix.forEach((row, i) => {
+    row.forEach((val, j) => {
+      const x = labelW + j * cellSize;
+      const y = labelW + i * cellSize;
+      const isDiag = i === j;
+
+      if (isDiag) {
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      } else {
+        const t = Math.max(0, Math.min(1, val));
+        const r = Math.round(6 + t * 100);
+        const g = Math.round(13 + t * 170);
+        const b = Math.round(20 + t * 132);
+        ctx.fillStyle = `rgba(${r},${g},${b},${0.3 + t*0.7})`;
+      }
+      ctx.fillRect(x, y, cellSize-1, cellSize-1);
+
+      if (!isDiag) {
+        ctx.fillStyle = val >= 0.5 ? 'rgba(240,238,252,0.85)' : 'rgba(240,238,252,0.4)';
+        ctx.textAlign = 'center';
+        ctx.font = `500 10px "JetBrains Mono", monospace`;
+        ctx.fillText(val.toFixed(2), x + cellSize/2, y + cellSize/2 + 4);
+      }
+    });
+  });
+
+  // Hover
+  canvas.onmousemove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left - labelW;
+    const y = e.clientY - rect.top - labelW;
+    const j = Math.floor(x / cellSize), i = Math.floor(y / cellSize);
+    if (i<0||i>=n||j<0||j>=n||i===j) { tooltip.style.display='none'; return; }
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX+12)+'px';
+    tooltip.style.top = (e.clientY-24)+'px';
+    tooltip.textContent = `[${i}↔${j}] ${matrix[i][j].toFixed(4)}`;
+  };
+  canvas.onmouseleave = () => tooltip.style.display = 'none';
+}
+
+function showRankings(matrix, labels) {
+  const n = labels.length;
+  const pairs = [];
+  for (let i=0;i<n;i++) for (let j=i+1;j<n;j++) pairs.push([i,j,matrix[i][j]]);
+  pairs.sort((a,b) => b[2]-a[2]);
+
+  const section = $('rankingSection');
+  section.style.display = 'block';
+  const list = $('rankingList');
+  list.innerHTML = pairs.slice(0,3).map(([i,j,sim],idx) => {
+    const col = scoreColor(sim);
+    const [label] = interpretation(sim);
+    return `<div class="rank-item rank-${idx+1}">
+      <div class="rank-num">#${idx+1}</div>
+      <div class="rank-score" style="color:${col}">${sim.toFixed(3)}</div>
+      <div class="rank-texts">
+        <div class="rank-text">${escHtml(labels[i])}</div>
+        <div class="rank-text" style="color:var(--text-3)">↕ ${escHtml(labels[j])}</div>
+      </div>
+      <div style="font-size:0.7rem;font-family:'Space Grotesk',sans-serif;font-weight:500;color:${col}">${label}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── BOOT ──────────────────────────────────────────────────────────────────
+loadModel();
+</script>
+</body>
+</html>
